@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gravity Pull Interface Demo</title>
+  <style>
+    :root {
+      --sink: 0px;
+      --pull: 0;
+      --depth-scale: 1;
+      --surface-shadow: 0.08;
+      --pressure-size: 150px;
+      --pressure-alpha: 0.05;
+      --icon-drop: 0px;
+      --icon-shadow-y: 8px;
+      --icon-shadow-blur: 12px;
+      --icon-shadow-alpha: 0.14;
+      --icon-inset-y: 0px;
+      --icon-inset-blur: 12px;
+      --icon-inset-alpha: 0.05;
+      --line-height: 34px;
+      --ground-width: 180px;
+      --ground-height: 20px;
+      --ground-alpha: 0.12;
+      --ground-blur: 8px;
+      --tilt: 0deg;
+      --blur: 0px;
+      --bg: #f6f7fb;
+      --ink: #141820;
+      --muted: #667085;
+      --line: rgba(20, 24, 32, 0.12);
+      --accent: #2f6fed;
+      --ground: #1f2937;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      background: #dde3ee;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+      overscroll-behavior: none;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 18px;
+    }
+
+    .phone {
+      position: relative;
+      width: min(100vw, 410px);
+      height: min(100dvh, 860px);
+      min-height: 720px;
+      overflow: hidden;
+      border: 10px solid #101318;
+      border-radius: 34px;
+      background: linear-gradient(180deg, #fbfcff 0%, #eef3fb 100%);
+      box-shadow: 0 22px 60px rgba(10, 18, 35, 0.35);
+      isolation: isolate;
+    }
+
+    .phone::before {
+      content: "";
+      position: absolute;
+      top: 7px;
+      left: 50%;
+      width: 118px;
+      height: 28px;
+      border-radius: 999px;
+      background: #101318;
+      transform: translateX(-50%);
+      z-index: 10;
+    }
+
+    .status {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 24px 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      padding: 56px 18px 20px;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(31, 41, 55, var(--surface-shadow)), transparent 34%),
+        radial-gradient(circle at 50% 10%, rgba(47, 111, 237, 0.12), transparent 34%),
+        linear-gradient(180deg, #fbfcff 0%, #eff4fb 82%);
+    }
+
+    .screen::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      width: var(--pressure-size);
+      height: var(--pressure-size);
+      border: 2px solid rgba(31, 41, 55, var(--pressure-alpha));
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scaleY(0.68);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .app-layer {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      transform: translateY(var(--sink)) rotate(var(--tilt)) scale(var(--depth-scale));
+      transition: transform 120ms linear, filter 120ms linear;
+      filter: blur(var(--blur));
+      transform-origin: 50% 48%;
+    }
+
+    .hero {
+      padding: 8px 6px 0;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 27px;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    .sub {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .weight-card {
+      margin: 18px 4px 14px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(14px);
+    }
+
+    .meter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .meter-value {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meter {
+      height: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #d9e2f2;
+    }
+
+    .meter-fill {
+      width: calc(var(--pull) * 1%);
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #8bb4ff, #2f6fed 56%, #18243e);
+      transition: width 110ms linear;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px 12px;
+      padding: 12px 6px 0;
+    }
+
+    .icon-wrap {
+      display: grid;
+      justify-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .icon {
+      width: 56px;
+      height: 56px;
+      display: grid;
+      place-items: center;
+      border-radius: 16px;
+      color: #fff;
+      font-size: 24px;
+      font-weight: 800;
+      box-shadow:
+        0 var(--icon-shadow-y) var(--icon-shadow-blur) rgba(13, 24, 43, var(--icon-shadow-alpha)),
+        inset 0 1px 0 rgba(255, 255, 255, 0.26),
+        inset 0 var(--icon-inset-y) var(--icon-inset-blur) rgba(16, 24, 40, var(--icon-inset-alpha));
+      transform: translateY(var(--icon-drop)) scale(var(--depth-scale));
+      transition: transform 120ms linear, box-shadow 120ms linear;
+    }
+
+    .icon-wrap:nth-child(1) .icon { background: linear-gradient(145deg, #5d8cff, #2f6fed); }
+    .icon-wrap:nth-child(2) .icon { background: linear-gradient(145deg, #16b364, #047857); }
+    .icon-wrap:nth-child(3) .icon { background: linear-gradient(145deg, #ffb020, #dc6803); }
+    .icon-wrap:nth-child(4) .icon { background: linear-gradient(145deg, #f04438, #b42318); }
+    .icon-wrap:nth-child(5) .icon { background: linear-gradient(145deg, #7a5af8, #4e36d9); }
+    .icon-wrap:nth-child(6) .icon { background: linear-gradient(145deg, #06aed4, #0e7090); }
+    .icon-wrap:nth-child(7) .icon { background: linear-gradient(145deg, #344054, #101828); }
+    .icon-wrap:nth-child(8) .icon { background: linear-gradient(145deg, #ee46bc, #c11574); }
+
+    .label {
+      max-width: 68px;
+      color: #283242;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .gravity-lines {
+      position: absolute;
+      inset: auto 0 96px;
+      height: 170px;
+      pointer-events: none;
+      opacity: calc(0.12 + var(--pull) * 0.008);
+      z-index: 1;
+    }
+
+    .gravity-lines span {
+      position: absolute;
+      bottom: 0;
+      width: 2px;
+      height: var(--line-height);
+      border-radius: 999px;
+      background: linear-gradient(180deg, transparent, rgba(31, 41, 55, 0.58));
+      transform-origin: bottom;
+    }
+
+    .gravity-lines span:nth-child(1) { left: 13%; transform: rotate(-6deg); }
+    .gravity-lines span:nth-child(2) { left: 27%; transform: rotate(3deg); }
+    .gravity-lines span:nth-child(3) { left: 41%; transform: rotate(-2deg); }
+    .gravity-lines span:nth-child(4) { left: 56%; transform: rotate(4deg); }
+    .gravity-lines span:nth-child(5) { left: 71%; transform: rotate(-3deg); }
+    .gravity-lines span:nth-child(6) { left: 86%; transform: rotate(5deg); }
+
+    .ground {
+      position: absolute;
+      left: 50%;
+      bottom: 76px;
+      width: var(--ground-width);
+      height: var(--ground-height);
+      border-radius: 50%;
+      background: rgba(31, 41, 55, var(--ground-alpha));
+      filter: blur(var(--ground-blur));
+      transform: translateX(-50%);
+      z-index: 0;
+    }
+
+    .controls {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 5;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: 0 10px 26px rgba(16, 24, 40, 0.12);
+      backdrop-filter: blur(18px);
+    }
+
+    .buttons,
+    .modes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+
+    .modes {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    button {
+      min-height: 38px;
+      border: 0;
+      border-radius: 7px;
+      background: #e8eef8;
+      color: #263247;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    button.active {
+      background: #18243e;
+      color: #fff;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .readout {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 9px;
+    }
+
+    .readout div {
+      padding: 7px 5px;
+      border-radius: 7px;
+      background: #f2f5fa;
+      color: #475467;
+      font-size: 10px;
+      font-weight: 800;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hint {
+      margin: 8px 0 0;
+      color: #667085;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    @media (max-width: 460px) {
+      body {
+        padding: 0;
+        background: #101318;
+      }
+
+      .phone {
+        width: 100vw;
+        height: 100dvh;
+        min-height: 640px;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      .phone::before {
+        top: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="phone" aria-label="Gravity Pull Interface Demo">
+    <section class="screen">
+      <div class="status">
+        <span>9:41</span>
+        <span>Gravity UI</span>
+        <span>100%</span>
+      </div>
+
+      <div class="ground"></div>
+      <div class="gravity-lines" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+
+      <div class="app-layer" id="appLayer">
+        <div class="hero">
+          <p class="eyebrow">Horizontal Lift Demo</p>
+          <h1>画面を天井へ向けると、ケース面側に沈み込む</h1>
+          <p class="sub">スマホを水平に持ち、画面を上・ケース面を下にして持ち上げる想定です。Z方向の加速度に合わせて奥行き方向の重さを出します。</p>
+        </div>
+
+        <div class="weight-card">
+          <div class="meter-row">
+            <span>主観的な重さレベル</span>
+            <span class="meter-value"><span id="pullText">0</span>%</span>
+          </div>
+          <div class="meter" aria-hidden="true">
+            <div class="meter-fill"></div>
+          </div>
+        </div>
+
+        <div class="grid" aria-label="ホーム画面風アイコン">
+          <div class="icon-wrap"><div class="icon">M</div><div class="label">Mail</div></div>
+          <div class="icon-wrap"><div class="icon">T</div><div class="label">Task</div></div>
+          <div class="icon-wrap"><div class="icon">P</div><div class="label">Photo</div></div>
+          <div class="icon-wrap"><div class="icon">C</div><div class="label">Chat</div></div>
+          <div class="icon-wrap"><div class="icon">N</div><div class="label">Note</div></div>
+          <div class="icon-wrap"><div class="icon">W</div><div class="label">Weather</div></div>
+          <div class="icon-wrap"><div class="icon">G</div><div class="label">Gravity</div></div>
+          <div class="icon-wrap"><div class="icon">S</div><div class="label">Setting</div></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="buttons">
+          <button class="primary" id="startBtn">センサー開始</button>
+          <button id="calibrateBtn">基準をリセット</button>
+        </div>
+
+        <div class="modes" role="group" aria-label="重さ条件">
+          <button data-mode="0.0">通常</button>
+          <button class="active" data-mode="0.7">軽い重さ</button>
+          <button data-mode="1.25">強い重さ</button>
+        </div>
+
+        <div class="slider-row">
+          <span>疑似入力</span>
+          <input id="simSlider" type="range" min="0" max="100" value="0">
+          <span id="sensorState">未開始</span>
+        </div>
+
+        <div class="readout">
+          <div>X <span id="xVal">0.00</span></div>
+          <div>Y <span id="yVal">0.00</span></div>
+          <div>Z <span id="zVal">0.00</span></div>
+        </div>
+        <p class="hint">画面を天井、ケース面を地面に向けてから基準をリセットしてください。PCでは疑似入力スライダーで沈み込みを確認できます。</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const startBtn = document.getElementById("startBtn");
+    const calibrateBtn = document.getElementById("calibrateBtn");
+    const simSlider = document.getElementById("simSlider");
+    const sensorState = document.getElementById("sensorState");
+    const pullText = document.getElementById("pullText");
+    const xVal = document.getElementById("xVal");
+    const yVal = document.getElementById("yVal");
+    const zVal = document.getElementById("zVal");
+    const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
+
+    let modeGain = 0.7;
+    let sensorActive = false;
+    let baseline = { x: 0, y: 0, z: 0 };
+    let latest = { x: 0, y: 0, z: 0 };
+    let smoothPull = 0;
+    let simPull = 0;
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function setMode(button) {
+      modeButtons.forEach((item) => item.classList.remove("active"));
+      button.classList.add("active");
+      modeGain = Number(button.dataset.mode);
+    }
+
+    function calibrate() {
+      baseline = { ...latest };
+      sensorState.textContent = sensorActive ? "基準更新" : "手動";
+      setTimeout(() => {
+        sensorState.textContent = sensorActive ? "取得中" : "未開始";
+      }, 700);
+    }
+
+    function sensorToPull() {
+      const dx = latest.x - baseline.x;
+      const dy = latest.y - baseline.y;
+      const dz = latest.z - baseline.z;
+      const verticalLift = Math.abs(dz);
+      const tiltLeak = Math.sqrt(dx * dx + dy * dy) * 0.18;
+      return clamp((verticalLift + tiltLeak - 0.05) * 76, 0, 100);
+    }
+
+    function updateVisual() {
+      const targetSensorPull = sensorActive ? sensorToPull() : 0;
+      const target = Math.max(targetSensorPull, simPull) * modeGain;
+      smoothPull += (target - smoothPull) * 0.14;
+
+      const pull = clamp(smoothPull, 0, 100);
+      const sink = pull * 0.13;
+      const depthScale = 1 - pull * 0.0018;
+      const tilt = (latest.x - baseline.x) * 0.7;
+      const blur = pull > 70 ? (pull - 70) * 0.018 : 0;
+
+      root.style.setProperty("--pull", pull.toFixed(2));
+      root.style.setProperty("--sink", `${sink.toFixed(1)}px`);
+      root.style.setProperty("--depth-scale", `${clamp(depthScale, 0.82, 1).toFixed(3)}`);
+      root.style.setProperty("--surface-shadow", `${(0.08 + pull * 0.0035).toFixed(3)}`);
+      root.style.setProperty("--pressure-size", `${(150 + pull * 1.9).toFixed(1)}px`);
+      root.style.setProperty("--pressure-alpha", `${(0.05 + pull * 0.004).toFixed(3)}`);
+      root.style.setProperty("--icon-drop", `${(pull * 0.035).toFixed(1)}px`);
+      root.style.setProperty("--icon-shadow-y", `${(5 + pull * 0.035).toFixed(1)}px`);
+      root.style.setProperty("--icon-shadow-blur", `${(10 + pull * 0.22).toFixed(1)}px`);
+      root.style.setProperty("--icon-shadow-alpha", `${(0.12 + pull * 0.004).toFixed(3)}`);
+      root.style.setProperty("--icon-inset-y", `${(pull * -0.12).toFixed(1)}px`);
+      root.style.setProperty("--icon-inset-blur", `${(12 + pull * 0.08).toFixed(1)}px`);
+      root.style.setProperty("--icon-inset-alpha", `${(0.05 + pull * 0.003).toFixed(3)}`);
+      root.style.setProperty("--line-height", `${(34 + pull * 1.2).toFixed(1)}px`);
+      root.style.setProperty("--ground-width", `${(180 + pull * 2).toFixed(1)}px`);
+      root.style.setProperty("--ground-height", `${(20 + pull * 0.4).toFixed(1)}px`);
+      root.style.setProperty("--ground-alpha", `${(0.12 + pull * 0.006).toFixed(3)}`);
+      root.style.setProperty("--ground-blur", `${(8 + pull * 0.08).toFixed(1)}px`);
+      root.style.setProperty("--tilt", `${clamp(tilt, -2.4, 2.4).toFixed(2)}deg`);
+      root.style.setProperty("--blur", `${blur.toFixed(2)}px`);
+      pullText.textContent = Math.round(pull);
+
+      requestAnimationFrame(updateVisual);
+    }
+
+    function handleMotion(event) {
+      const acc = event.acceleration || event.accelerationIncludingGravity || {};
+      latest = {
+        x: Number(acc.x || 0),
+        y: Number(acc.y || 0),
+        z: Number(acc.z || 0)
+      };
+
+      xVal.textContent = latest.x.toFixed(2);
+      yVal.textContent = latest.y.toFixed(2);
+      zVal.textContent = latest.z.toFixed(2);
+    }
+
+    async function startSensor() {
+      try {
+        if (typeof DeviceMotionEvent !== "undefined" &&
+            typeof DeviceMotionEvent.requestPermission === "function") {
+          const result = await DeviceMotionEvent.requestPermission();
+          if (result !== "granted") {
+            sensorState.textContent = "許可なし";
+            return;
+          }
+        }
+
+        window.addEventListener("devicemotion", handleMotion, { passive: true });
+        sensorActive = true;
+        sensorState.textContent = "取得中";
+        startBtn.textContent = "取得中";
+        startBtn.disabled = true;
+        setTimeout(calibrate, 500);
+      } catch (error) {
+        sensorState.textContent = "非対応";
+      }
+    }
+
+    modeButtons.forEach((button) => {
+      button.addEventListener("click", () => setMode(button));
+    });
+
+    simSlider.addEventListener("input", (event) => {
+      simPull = Number(event.target.value);
+      if (!sensorActive) sensorState.textContent = "手動";
+    });
+
+    simSlider.addEventListener("change", () => {
+      simPull = Number(simSlider.value);
+    });
+
+    startBtn.addEventListener("click", startSensor);
+    calibrateBtn.addEventListener("click", calibrate);
+
+    updateVisual();
+  </script>
+</body>
+</html>
